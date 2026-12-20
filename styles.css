@@ -536,7 +536,7 @@ code {
 /* Сетка Excel */
 .sheet-wrap {
   overflow-x: auto;
-  padding: 0;
+  padding: 6px;
   background: #fff;
   user-select: none;
 }
@@ -544,7 +544,7 @@ code {
 .excel-table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .excel-table th {
@@ -564,14 +564,82 @@ code {
 }
 
 .excel-table td {
-  border: 1px solid var(--grid-line);
-  padding: 5px 8px;
-  height: 29px;
-  min-width: 78px;
+  border: 1px solid #e5e9ef;
+  padding: 6px 10px;
+  height: 31px;
+  min-width: 82px;
   white-space: nowrap;
   position: relative;
   cursor: cell;
   transition: background 0.1s;
+}
+
+/* === НОВОЕ ОФОРМЛЕНИЕ ТАБЛИЦЫ ЗЛП В СТИЛЕ ПРИКРЕПЛЁННОГО ФОТО === */
+.excel-table td.cell-tpl-head-left {
+  border: 1px solid #222222;
+  background: #ffffff;
+  text-align: center;
+  vertical-align: middle;
+  font-weight: 500;
+  color: #111111;
+  min-width: 220px;
+}
+
+.excel-table td.cell-tpl-head {
+  border: 1px solid #222222;
+  background: #ffffff;
+  text-align: center;
+  vertical-align: middle;
+  font-weight: 500;
+  color: #111111;
+  padding: 7px 12px;
+}
+
+.excel-table td.cell-tpl-var-name {
+  border: 1px solid #222222;
+  background: #ffffff;
+  text-align: center;
+  color: #111111;
+  font-weight: 500;
+}
+
+.excel-table td.cell-tpl-cell {
+  border: 1px solid #222222;
+  background: #ffffff;
+}
+
+.excel-table td.cell-tpl-group {
+  border: 1px solid #222222;
+  background: #ffffff;
+  text-align: left;
+  white-space: pre-line;
+  line-height: 1.3;
+  font-size: 12.5px;
+  color: #1f2937;
+  padding: 6px 10px;
+}
+
+.excel-table td.cell-tpl-label {
+  border: 1px solid #222222;
+  background: #ffffff;
+  text-align: left;
+  color: #111111;
+}
+
+.excel-table td.cell-tpl-num {
+  border: 1px solid #222222;
+  background: #ffffff;
+  text-align: center;
+  font-family: var(--font);
+  color: #111111;
+}
+
+.excel-table td.cell-tpl-sign {
+  border: 1px solid #222222;
+  background: #ffffff;
+  text-align: center;
+  font-weight: 500;
+  color: #111111;
 }
 
 .excel-table td.cell-title {
@@ -633,24 +701,47 @@ code {
   font-size: 12px;
 }
 
-/* Специальные интерактивные ячейки */
+/* Специальные интерактивные ячейки (ярко-жёлтые переменные и ярко-красная цель как на фото) */
 .excel-table td.role-var {
-  background: var(--var-bg);
-  text-align: right;
-  font-family: var(--mono);
-  font-weight: 700;
-  border: 1px solid var(--var-border);
+  background: #ffff00;
+  color: #111111;
+  text-align: center;
+  font-family: var(--font);
+  font-weight: 600;
+  border: 1px solid #222222;
 }
 
 .excel-table td.role-obj {
-  background: var(--obj-bg);
-  text-align: right;
-  font-family: var(--mono);
+  background: #ff0000;
+  color: #111111;
+  text-align: center;
+  font-family: var(--font);
   font-weight: 700;
-  border: 1.5px solid var(--obj-border);
+  border: 1px solid #222222;
 }
 
-.excel-table td.role-lhs,
+.excel-table td.role-obj.cell-placeholder {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.excel-table td.role-obj-mirror {
+  background: #f0f7ff;
+  color: #111111;
+  text-align: center;
+  font-family: var(--font);
+  font-weight: 600;
+  border: 1px solid #222222;
+}
+
+.excel-table td.role-lhs {
+  background: #f0f7ff;
+  color: #111111;
+  text-align: center;
+  font-family: var(--font);
+  font-weight: 600;
+  border: 1px solid #222222;
+}
+
 .excel-table td.role-target {
   background: var(--lhs-bg);
   text-align: right;
@@ -860,9 +951,9 @@ code {
   display: inline-block;
 }
 
-.swatch-var { background: var(--var-bg); border: 1px solid var(--var-border); }
-.swatch-obj { background: var(--obj-bg); border: 1px solid var(--obj-border); }
-.swatch-lhs { background: var(--lhs-bg); border: 1px solid var(--lhs-border); }
+.swatch-var { background: #ffff00; border: 1px solid #222222; }
+.swatch-obj { background: #ff0000; border: 1px solid #222222; }
+.swatch-lhs { background: #f0f7ff; border: 1px solid #222222; }
 
 .hint-buttons {
   display: flex;

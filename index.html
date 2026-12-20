@@ -88,13 +88,13 @@
           </div>
 
           <div class="formula-bar">
-            <div class="name-box" id="lpNameBox" title="Выбранная ячейка или диапазон">B12</div>
+            <div class="name-box" id="lpNameBox" title="Выбранная ячейка или диапазон">D5</div>
             <div class="fx-label">fx</div>
             <input
               type="text"
               id="lpFormulaInput"
               class="formula-input"
-              placeholder="Кликните на цветную ячейку (или выделите диапазон мышкой) и введите формулу, например =B10*C7+B11*D7"
+              placeholder="Кликните на ячейку в столбце «Фактически» (или выделите диапазон) и введите формулу, например =СУММПРОИЗВ($B$3:$C$3;B5:C5)"
               autocomplete="off"
               spellcheck="false"
             />
@@ -105,7 +105,7 @@
           </div>
 
           <div class="sheet-tip-strip" id="lpSheetTip">
-            💡 Подсказка по управлению: для матричной формулы <strong>сначала протяните мышкой нужные ячейки</strong> (например, <code>A15:A17</code>), введите формулу и нажмите <strong>Ctrl + Shift + Enter</strong>. При редактировании формулы клик по ячейке вставляет её адрес!
+            💡 Управление: для <strong>Способа 1</strong> введите <code>=СУММПРОИЗВ($B$3:$C$3;B5:C5)</code> (или вручную). Для <strong>Способа 2 (матричного)</strong> протяните мышкой столбец «Фактически» (например, <code>D5:D7</code>), введите <code>=МУМНОЖ(B5:C7;ТРАНСП($B$3:$C$3))</code> и нажмите <strong>Ctrl+Shift+Enter</strong>!
           </div>
 
           <div class="sheet-wrap">
@@ -392,7 +392,7 @@
       <div class="solver-body">
         <div class="solver-row-inline">
           <label for="solverObjInput">Оптимизировать целевую функцию:</label>
-          <input type="text" id="solverObjInput" class="solver-input" placeholder="Например: $B$12" />
+          <input type="text" id="solverObjInput" class="solver-input" placeholder="Например: $F$8" />
         </div>
 
         <div class="solver-sense-row">
@@ -405,7 +405,7 @@
 
         <div class="solver-block">
           <label for="solverVarsInput">Изменяя ячейки переменных:</label>
-          <input type="text" id="solverVarsInput" class="solver-input full" placeholder="Например: $B$10:$B$11" />
+          <input type="text" id="solverVarsInput" class="solver-input full" placeholder="Например: $B$3:$C$3" />
         </div>
 
         <div class="solver-block">
@@ -427,7 +427,7 @@
             <div class="add-c-grid">
               <div>
                 <label for="addCLhs">Ссылка на ячейку:</label>
-                <input type="text" id="addCLhs" class="solver-input full" placeholder="$A$15:$A$17 или $B$10:$B$11" />
+                <input type="text" id="addCLhs" class="solver-input full" placeholder="$D$5:$D$7 или $B$3:$C$3" />
               </div>
               <div>
                 <label for="addCOp">Знак:</label>
@@ -441,7 +441,7 @@
               </div>
               <div>
                 <label for="addCRhs">Ограничение:</label>
-                <input type="text" id="addCRhs" class="solver-input full" placeholder="$C$15:$C$17 или 0" />
+                <input type="text" id="addCRhs" class="solver-input full" placeholder="$F$5:$F$7 или 0" />
               </div>
             </div>
             <div class="add-c-actions">

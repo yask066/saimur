@@ -748,128 +748,183 @@ window.MathEngine = (() => {
     };
   }
 
+  // === КОНСТРУКТОР ТАБЛИЦ ЗЛП В ЕДИНОМ ШАБЛОНЕ (КАК НА ФОТО) ===
+
+  function buildTemplateLPTask(spec) {
+    const n = spec.varNames.length;
+    const m = spec.rowLabels.length;
+    const varEndCol = indexToCol(n);     // B..C для n=2, B..E для n=4
+    const lhsCol = indexToCol(n + 1);    // D для n=2, F для n=4
+    const signCol = indexToCol(n + 2);   // E для n=2, G для n=4
+    const rhsCol = indexToCol(n + 3);    // F для n=2, H для n=4
+
+    const varCells = Array.from({ length: n }, (_, i) => `${indexToCol(i + 1)}3`);
+    const varRange = `B3:${varEndCol}3`;
+    const varAbsRange = `$B$3:$${varEndCol}$3`;
+    const firstRow = 5;
+    const lastRow = 4 + m;
+    const objRow = 5 + m;
+    const refRow = 7 + m;
+
+    const lhsCells = Array.from({ length: m }, (_, i) => `${lhsCol}${firstRow + i}`);
+    const rhsCells = Array.from({ length: m }, (_, i) => `${rhsCol}${firstRow + i}`);
+    const matrixRange = `B${firstRow}:${varEndCol}${lastRow}`;
+    const objCoeffsRange = `B${objRow}:${varEndCol}${objRow}`;
+    const objCell = `${rhsCol}${objRow}`;
+    const objMirrorCell = `${lhsCol}${objRow}`;
+
+    const staticCells = {};
+
+    // Шапка (строки 1–3) с объединёнными ячейками как на фото
+    staticCells.A1 = { text: 'Наименование', rowSpan: 3, style: 'tpl-head-left' };
+    for (let i = 0; i < n; i++) {
+      const colL = indexToCol(i + 1);
+      staticCells[`${colL}1`] = { text: spec.varNames[i], style: 'tpl-head' };
+      staticCells[`${colL}2`] = { text: spec.varLabels[i], style: 'tpl-var-name' };
+    }
+    staticCells[`${lhsCol}1`] = { text: 'Фактически', rowSpan: 2, style: 'tpl-head' };
+    staticCells[`${signCol}1`] = { text: 'Знак', rowSpan: 2, style: 'tpl-head' };
+    staticCells[`${rhsCol}1`] = { text: spec.rhsHeader, rowSpan: 2, style: 'tpl-head' };
+
+    // Пустые ячейки строки 3 справа от жёлтых переменных (в рамке таблицы)
+    staticCells[`${lhsCol}3`] = { text: '', style: 'tpl-cell' };
+    staticCells[`${signCol}3`] = { text: '', style: 'tpl-cell' };
+    staticCells[`${rhsCol}3`] = { text: '', style: 'tpl-cell' };
+
+    // Строка 4: заголовок группы ограничений
+    staticCells.A4 = { text: spec.groupTitle, style: 'tpl-group' };
+    for (let c = 1; c <= n + 3; c++) {
+      staticCells[`${indexToCol(c)}4`] = { text: '', style: 'tpl-cell' };
+    }
+
+    // Строки 5..(4+m): ограничения
+    for (let i = 0; i < m; i++) {
+      const r = firstRow + i;
+      staticCells[`A${r}`] = { text: spec.rowLabels[i], style: 'tpl-label' };
+      for (let j = 0; j < n; j++) {
+        staticCells[`${indexToCol(j + 1)}${r}`] = { value: spec.A[i][j], style: 'tpl-num' };
+      }
+      staticCells[`${signCol}${r}`] = { text: spec.constraintOp, style: 'tpl-sign' };
+      staticCells[`${rhsCol}${r}`] = { value: spec.b[i], style: 'tpl-num' };
+    }
+
+    // Строка целевой функции
+    staticCells[`A${objRow}`] = { text: 'Целевая функция', style: 'tpl-label' };
+    for (let j = 0; j < n; j++) {
+      staticCells[`${indexToCol(j + 1)}${objRow}`] = { value: spec.c[j], style: 'tpl-num' };
+    }
+    staticCells[`${signCol}${objRow}`] = { text: spec.sense, style: 'tpl-sign' };
+
+    // Нижняя справочная строка (через пустую строку-разделитель, как на фото)
+    staticCells[`A${refRow}`] = { text: spec.refRowLabel, style: 'tpl-label' };
+    for (let j = 0; j < n; j++) {
+      staticCells[`${indexToCol(j + 1)}${refRow}`] = { value: spec.c[j], style: 'tpl-num' };
+    }
+
+    // Примеры формул для подсказок
+    const manualObj = varCells.map((vk, i) => `${vk}*${indexToCol(i + 1)}${objRow}`).join('+');
+    const manualRow1 = varCells.map((vk, i) => `${vk}*${indexToCol(i + 1)}${firstRow}`).join('+');
+    const lhsRangeStr = `${lhsCol}${firstRow}:${lhsCol}${lastRow}`;
+    const rhsRangeStr = `${rhsCol}${firstRow}:${rhsCol}${lastRow}`;
+    const senseWord = spec.sense === 'max' ? 'Максимум' : 'Минимум';
+    const typeNote = spec.allowIntAlternative ? `${spec.varType} (или цел)` : spec.varType;
+
+    return {
+      id: spec.id,
+      badge: spec.badge,
+      difficulty: spec.difficulty,
+      title: spec.title,
+      story: spec.story,
+      sense: spec.sense,
+      constraintOp: spec.constraintOp,
+      varType: spec.varType,
+      allowIntAlternative: Boolean(spec.allowIntAlternative),
+      varLabels: spec.varLabels,
+      varCells,
+      objCell,
+      objMirrorCell,
+      objCoeffsRange,
+      matrixRange,
+      lhsCells,
+      rhsCells,
+      rhsValues: spec.b,
+      expectedX: spec.expectedX,
+      expectedF: spec.expectedF,
+      matrixOrientation: 'horizontal-vars',
+      sumproductWarning: `В этой таблице переменные (${varRange}) и коэффициенты строк стоят горизонтально — поэтому =СУММПРОИЗВ(${varAbsRange};B${firstRow}:${varEndCol}${firstRow}) работает сразу на всех строках без #ЗНАЧ! А для матричного МУМНОЖ поверните строку переменных через ТРАНСП: =МУМНОЖ(${matrixRange};ТРАНСП(${varAbsRange})).`,
+      hints: {
+        normal: {
+          obj: `В ${objCell} (или ${objMirrorCell}) введите: =СУММПРОИЗВ(${varAbsRange};${objCoeffsRange}) — или вручную =${manualObj}`,
+          lhs: `В ${lhsCol}${firstRow}: =СУММПРОИЗВ(${varAbsRange};B${firstRow}:${varEndCol}${firstRow}) (или =${manualRow1}), и аналогично для строк ${firstRow + 1}..${lastRow}.`,
+          solver: `Целевая: $${rhsCol}$${objRow} (или $${lhsCol}$${objRow}) → ${senseWord}. Переменные: ${varAbsRange}. Ограничения: $${lhsCol}$${firstRow}:$${lhsCol}$${lastRow} ${spec.constraintOp} $${rhsCol}$${firstRow}:$${rhsCol}$${lastRow} и ${varAbsRange} = ${typeNote}.`
+        },
+        matrix: {
+          obj: `В ${objCell} (или ${objMirrorCell}): =МУМНОЖ(${objCoeffsRange};ТРАНСП(${varAbsRange})) → Ctrl+Shift+Enter.`,
+          lhs: `Выделите весь столбец ${lhsRangeStr}, введите =МУМНОЖ(${matrixRange};ТРАНСП(${varAbsRange})) и нажмите Ctrl+Shift+Enter!`,
+          solver: `Целевая: $${rhsCol}$${objRow} (или $${lhsCol}$${objRow}) → ${senseWord}. Переменные: ${varAbsRange}. Ограничения: $${lhsCol}$${firstRow}:$${lhsCol}$${lastRow} ${spec.constraintOp} $${rhsCol}$${firstRow}:$${rhsCol}$${lastRow} и ${varAbsRange} = ${typeNote}.`
+        }
+      },
+      cols: n + 4,
+      rows: refRow,
+      staticCells
+    };
+  }
+
   // === БАНК ЗАДАЧ ЗЛП (МОДУЛЬ 1) ===
 
   const LP_TASKS = [
-    {
+    buildTemplateLPTask({
       id: 'feed-photo4',
-      badge: 'Фото 4 (ваш пример)',
+      badge: 'Фото 4 (Корма)',
       difficulty: 'Базовый',
       title: 'Задача о кормах (минимизация стоимости)',
       story: 'Нужно составить рацион из Корма 1 (x1) и Корма 2 (x2) так, чтобы получить не менее необходимого количества каждого из 3 питательных веществ, при этом минимизировать общую стоимость закупки.',
       sense: 'min',
       constraintOp: '>=',
       varType: 'цел',
+      varNames: ['Корм 1', 'Корм 2'],
       varLabels: ['x1', 'x2'],
-      varCells: ['B10', 'B11'],
-      objCell: 'B12',
-      objCoeffsRange: 'C7:D7',
-      matrixRange: 'C4:D6',
-      lhsCells: ['A15', 'A16', 'A17'],
-      rhsCells: ['C15', 'C16', 'C17'],
-      rhsValues: [9, 8, 12],
+      rhsHeader: 'Необходимо',
+      groupTitle: 'Первая группа:\nПо содержанию питательных веществ',
+      rowLabels: ['Наименование 1', 'Наименование 2', 'Наименование 3'],
+      refRowLabel: 'Стоимость, у.е./ед.',
+      A: [[3, 1], [1, 2], [1, 6]],
+      b: [9, 8, 12],
+      c: [4, 6],
       expectedX: [2, 3],
-      expectedF: 26,
-      matrixOrientation: 'direct', // (3x2)*(2x1) = (3x1)
-      sumproductWarning: 'Внимание! В этой таблице переменные стоят столбцом (B10:B11), а коэффициенты — строками (C4:D4 и C7:D7). Поэтому СУММПРОИЗВ без ТРАНСП выдаст #ЗНАЧ! Используйте обычные формулы (=B10*C7+B11*D7) и матричный МУМНОЖ!',
-      hints: {
-        normal: {
-          obj: 'Умножьте количество каждого корма (B10, B11) на его стоимость (C7, D7) и сложите: =B10*C7+B11*D7',
-          lhs: 'В A15 умножьте B10 на C4 и B11 на D4: =B10*C4+B11*D4. Аналогично для A16 (строка 5) и A17 (строка 6).',
-          solver: 'Целевая: $B$12 → Минимум. Переменные: $B$10:$B$11. Ограничения: $A$15:$A$17 >= $C$15:$C$17 и $B$10:$B$11 = цел.'
-        },
-        matrix: {
-          obj: 'Строка цен C7:D7 (1×2) × столбец переменных B10:B11 (2×1): =МУМНОЖ(C7:D7;B10:B11) и Ctrl+Shift+Enter.',
-          lhs: 'Выделите ВСЕ 3 ячейки A15:A17, введите =МУМНОЖ(C4:D6;B10:B11) и нажмите Ctrl+Shift+Enter!',
-          solver: 'Целевая: $B$12 → Минимум. Переменные: $B$10:$B$11. Ограничения: $A$15:$A$17 >= $C$15:$C$17 и $B$10:$B$11 = цел.'
-        }
-      },
-      // Сетка листа (1-based rows 1..17, cols A..D)
-      cols: 4,
-      rows: 17,
-      staticCells: {
-        A1: { text: 'Исходные данные', style: 'title' },
-        A3: { text: 'Наименование', style: 'th' },
-        B3: { text: 'Необходимо', style: 'th' },
-        C3: { text: 'Корм 1', style: 'th' },
-        D3: { text: 'Корм 2', style: 'th' },
-        A4: { text: 'Вещество 1', style: 'td-label' }, B4: { value: 9, style: 'td-num' }, C4: { value: 3, style: 'td-num' }, D4: { value: 1, style: 'td-num' },
-        A5: { text: 'Вещество 2', style: 'td-label' }, B5: { value: 8, style: 'td-num' }, C5: { value: 1, style: 'td-num' }, D5: { value: 2, style: 'td-num' },
-        A6: { text: 'Вещество 3', style: 'td-label' }, B6: { value: 12, style: 'td-num' }, C6: { value: 1, style: 'td-num' }, D6: { value: 6, style: 'td-num' },
-        A7: { text: 'Стоимость, у.е./ед.', style: 'td-bold' }, C7: { value: 4, style: 'td-num-bold' }, D7: { value: 6, style: 'td-num-bold' },
-        A9: { text: 'Переменные величины', style: 'section' },
-        A10: { text: 'x1 (Корм 1)', style: 'td-label' },
-        A11: { text: 'x2 (Корм 2)', style: 'td-label' },
-        A12: { text: 'F (стоимость)', style: 'td-bold' },
-        C12: { text: 'min', style: 'sense-tag' },
-        A14: { text: 'Ограничения', style: 'section' },
-        B15: { text: '>=', style: 'op-cell' }, C15: { value: 9, style: 'td-num' },
-        B16: { text: '>=', style: 'op-cell' }, C16: { value: 8, style: 'td-num' },
-        B17: { text: '>=', style: 'op-cell' }, C17: { value: 12, style: 'td-num' }
-      }
-    },
+      expectedF: 26
+    }),
 
-    {
+    buildTemplateLPTask({
       id: 'invest-photo1',
-      badge: 'Фото 1 (ваш пример)',
+      badge: 'Фото 1 (Инвестиции)',
       difficulty: 'Средний',
       title: 'Выбор инвестиционных проектов по годам',
-      story: 'У компании есть 4 варианта инвестиций с известной чистой прибылью и затратами на 5 лет вперёд. Нужно выбрать проекты (x1..x4 — 0 или 1), чтобы максимизировать чистую прибыль и каждый год уложиться в имеющиеся средства.',
+      story: 'У компании есть 4 варианта инвестиций с известной чистой прибылью и затратами на 5 лет вперёд. Нужно выбрать проекты (X1..X4 — 0 или 1), чтобы максимизировать чистую прибыль и каждый год уложиться в имеющиеся средства.',
       sense: 'max',
       constraintOp: '<=',
       varType: 'бин',
-      allowIntAlternative: true, // на фото 3 ставили цел >= 0, и ответ тоже (1,1,1,0)
+      allowIntAlternative: true,
+      varNames: ['Стр. А', 'Мощности', 'Откр. Б', 'Расш. Б'],
       varLabels: ['X1', 'X2', 'X3', 'X4'],
-      varCells: ['B11', 'B12', 'B13', 'B14'],
-      objCell: 'B9',
-      objCoeffsRange: 'B3:B6',
-      matrixRange: 'C3:G6',
-      lhsCells: ['A16', 'A17', 'A18', 'A19', 'A20'],
-      rhsCells: ['C16', 'C17', 'C18', 'C19', 'C20'],
-      rhsValues: [500, 450, 700, 400, 300],
+      rhsHeader: 'Есть средств',
+      groupTitle: 'Первая группа:\nВложения по годам',
+      rowLabels: ['Год 1', 'Год 2', 'Год 3', 'Год 4', 'Год 5'],
+      refRowLabel: 'Чистая прибыль',
+      A: [
+        [100, 300, 100, 200],
+        [50,  200, 200, 100],
+        [200, 100, 270, 400],
+        [100, 100, 200, 200],
+        [0,   100, 100, 200]
+      ],
+      b: [500, 450, 700, 400, 300],
+      c: [420, 720, 820, 1050],
       expectedX: [1, 1, 1, 0],
-      expectedF: 1960,
-      matrixOrientation: 'transposed-cols', // C3:G6 is 4x5, B11:B14 is 4x1 -> ТРАНСП(C3:G6) * B11:B14 = 5x1!
-      sumproductWarning: 'Здесь переменные B11:B14 и столбцы таблицы B3:B6, C3:C6... стоят одинаково (вертикально) — идеально для =СУММПРОИЗВ($B$11:$B$14;C3:C6)! А для матричного МУМНОЖ в столбец A16:A20 нужно транспонировать матрицу затрат: =МУМНОЖ(ТРАНСП(C3:G6);B11:B14).',
-      hints: {
-        normal: {
-          obj: 'В B9 используйте СУММПРОИЗВ (или умножение вручную): =СУММПРОИЗВ(B11:B14;B3:B6)',
-          lhs: 'В A16 (Год 1): =СУММПРОИЗВ($B$11:$B$14;C3:C6). В A17 — столбец D3:D6, в A18 — E3:E6, в A19 — F3:F6, в A20 — G3:G6.',
-          solver: 'Целевая: $B$9 → Максимум. Переменные: $B$11:$B$14. Ограничения: $A$16:$A$20 <= $C$16:$C$20 и $B$11:$B$14 = бин (или цел).'
-        },
-        matrix: {
-          obj: 'В B9 нужно умножить (1×4) на (4×1): =МУМНОЖ(ТРАНСП(B3:B6);B11:B14) и Ctrl+Shift+Enter.',
-          lhs: 'Выделите A16:A20 (5×1). Так как C3:G6 имеет размер 4×5, поверните её через ТРАНСП (5×4): =МУМНОЖ(ТРАНСП(C3:G6);B11:B14) и Ctrl+Shift+Enter!',
-          solver: 'Целевая: $B$9 → Максимум. Переменные: $B$11:$B$14. Ограничения: $A$16:$A$20 <= $C$16:$C$20 и $B$11:$B$14 = бин (или цел).'
-        }
-      },
-      cols: 7,
-      rows: 20,
-      staticCells: {
-        A2: { text: 'Варианты', style: 'th' },
-        B2: { text: 'Чистая прибыль', style: 'th' },
-        C1: { text: 'Вложения по годам →', style: 'title' },
-        C2: { text: 'Год 1', style: 'th' }, D2: { text: 'Год 2', style: 'th' }, E2: { text: 'Год 3', style: 'th' }, F2: { text: 'Год 4', style: 'th' }, G2: { text: 'Год 5', style: 'th' },
-        A3: { text: 'Расширение в стране А', style: 'td-label' }, B3: { value: 420, style: 'td-num-bold' }, C3: { value: 100, style: 'td-num' }, D3: { value: 50, style: 'td-num' }, E3: { value: 200, style: 'td-num' }, F3: { value: 100, style: 'td-num' }, G3: { value: 0, style: 'td-num' },
-        A4: { text: 'Расширение мощностей', style: 'td-label' }, B4: { value: 720, style: 'td-num-bold' }, C4: { value: 300, style: 'td-num' }, D4: { value: 200, style: 'td-num' }, E4: { value: 100, style: 'td-num' }, F4: { value: 100, style: 'td-num' }, G4: { value: 100, style: 'td-num' },
-        A5: { text: 'Открытие в стране Б', style: 'td-label' }, B5: { value: 820, style: 'td-num-bold' }, C5: { value: 100, style: 'td-num' }, D5: { value: 200, style: 'td-num' }, E5: { value: 270, style: 'td-num' }, F5: { value: 200, style: 'td-num' }, G5: { value: 100, style: 'td-num' },
-        A6: { text: 'Расширение в стране Б', style: 'td-label' }, B6: { value: 1050, style: 'td-num-bold' }, C6: { value: 200, style: 'td-num' }, D6: { value: 100, style: 'td-num' }, E6: { value: 400, style: 'td-num' }, F6: { value: 200, style: 'td-num' }, G6: { value: 200, style: 'td-num' },
-        A7: { text: 'ЕСТЬ СРЕДСТВ', style: 'td-bold' }, C7: { value: 500, style: 'td-num-bold' }, D7: { value: 450, style: 'td-num-bold' }, E7: { value: 700, style: 'td-num-bold' }, F7: { value: 400, style: 'td-num-bold' }, G7: { value: 300, style: 'td-num-bold' },
-        A9: { text: 'F (прибыль)', style: 'td-bold' }, C9: { text: 'max', style: 'sense-tag' },
-        A11: { text: 'X1', style: 'td-label' },
-        A12: { text: 'X2', style: 'td-label' },
-        A13: { text: 'X3', style: 'td-label' },
-        A14: { text: 'X4', style: 'td-label' },
-        A15: { text: 'Ограничения (Годы 1–5)', style: 'section' },
-        B16: { text: '<=', style: 'op-cell' }, C16: { value: 500, style: 'td-num' }, D16: { text: 'Год 1', style: 'muted' },
-        B17: { text: '<=', style: 'op-cell' }, C17: { value: 450, style: 'td-num' }, D17: { text: 'Год 2', style: 'muted' },
-        B18: { text: '<=', style: 'op-cell' }, C18: { value: 700, style: 'td-num' }, D18: { text: 'Год 3', style: 'muted' },
-        B19: { text: '<=', style: 'op-cell' }, C19: { value: 400, style: 'td-num' }, D19: { text: 'Год 4', style: 'muted' },
-        B20: { text: '<=', style: 'op-cell' }, C20: { value: 300, style: 'td-num' }, D20: { text: 'Год 5', style: 'muted' }
-      }
-    },
+      expectedF: 1960
+    }),
 
-    {
+    buildTemplateLPTask({
       id: 'furniture-max',
       badge: 'Тренировка №1',
       difficulty: 'Базовый',
@@ -878,51 +933,20 @@ window.MathEngine = (() => {
       sense: 'max',
       constraintOp: '<=',
       varType: 'цел',
+      varNames: ['Стол', 'Стул'],
       varLabels: ['x1', 'x2'],
-      varCells: ['B10', 'B11'],
-      objCell: 'B12',
-      objCoeffsRange: 'C7:D7',
-      matrixRange: 'C4:D6',
-      lhsCells: ['A15', 'A16', 'A17'],
-      rhsCells: ['C15', 'C16', 'C17'],
-      rhsValues: [18, 16, 18],
+      rhsHeader: 'Запас',
+      groupTitle: 'Первая группа:\nПо расходу ресурсов',
+      rowLabels: ['Дерево', 'Работа', 'Лак'],
+      refRowLabel: 'Прибыль, у.е./шт.',
+      A: [[3, 1], [2, 2], [1, 3]],
+      b: [18, 16, 18],
+      c: [5, 4],
       expectedX: [5, 3],
-      expectedF: 37,
-      matrixOrientation: 'direct',
-      sumproductWarning: 'Таблица устроена как на фото 4: матрица C4:D6 имеет размер 3×2, переменные B10:B11 — 2×1. Идеально для МУМНОЖ(C4:D6;B10:B11) и обычных формул!',
-      hints: {
-        normal: {
-          obj: 'Прибыль = 5*x1 + 4*x2 → в B12 напишите: =B10*C7+B11*D7',
-          lhs: 'В A15: =B10*C4+B11*D4; в A16: =B10*C5+B11*D5; в A17: =B10*C6+B11*D6.',
-          solver: 'Целевая: $B$12 → Максимум. Переменные: $B$10:$B$11. Ограничения: $A$15:$A$17 <= $C$15:$C$17 и $B$10:$B$11 = цел.'
-        },
-        matrix: {
-          obj: 'В B12: =МУМНОЖ(C7:D7;B10:B11) → Ctrl+Shift+Enter.',
-          lhs: 'Выделите A15:A17, введите =МУМНОЖ(C4:D6;B10:B11) и нажмите Ctrl+Shift+Enter.',
-          solver: 'Целевая: $B$12 → Максимум. Переменные: $B$10:$B$11. Ограничения: $A$15:$A$17 <= $C$15:$C$17 и $B$10:$B$11 = цел.'
-        }
-      },
-      cols: 4,
-      rows: 17,
-      staticCells: {
-        A1: { text: 'План производства', style: 'title' },
-        A3: { text: 'Ресурс', style: 'th' }, B3: { text: 'Запас', style: 'th' }, C3: { text: 'Стол', style: 'th' }, D3: { text: 'Стул', style: 'th' },
-        A4: { text: 'Дерево', style: 'td-label' }, B4: { value: 18, style: 'td-num' }, C4: { value: 3, style: 'td-num' }, D4: { value: 1, style: 'td-num' },
-        A5: { text: 'Работа', style: 'td-label' }, B5: { value: 16, style: 'td-num' }, C5: { value: 2, style: 'td-num' }, D5: { value: 2, style: 'td-num' },
-        A6: { text: 'Лак', style: 'td-label' }, B6: { value: 18, style: 'td-num' }, C6: { value: 1, style: 'td-num' }, D6: { value: 3, style: 'td-num' },
-        A7: { text: 'Прибыль, у.е./шт.', style: 'td-bold' }, C7: { value: 5, style: 'td-num-bold' }, D7: { value: 4, style: 'td-num-bold' },
-        A9: { text: 'Переменные величины', style: 'section' },
-        A10: { text: 'x1 (Столы)', style: 'td-label' },
-        A11: { text: 'x2 (Стулья)', style: 'td-label' },
-        A12: { text: 'F (прибыль)', style: 'td-bold' }, C12: { text: 'max', style: 'sense-tag' },
-        A14: { text: 'Ограничения', style: 'section' },
-        B15: { text: '<=', style: 'op-cell' }, C15: { value: 18, style: 'td-num' },
-        B16: { text: '<=', style: 'op-cell' }, C16: { value: 16, style: 'td-num' },
-        B17: { text: '<=', style: 'op-cell' }, C17: { value: 18, style: 'td-num' }
-      }
-    },
+      expectedF: 37
+    }),
 
-    {
+    buildTemplateLPTask({
       id: 'servers-min',
       badge: 'Тренировка №2',
       difficulty: 'Средний',
@@ -931,82 +955,19 @@ window.MathEngine = (() => {
       sense: 'min',
       constraintOp: '>=',
       varType: 'цел',
+      varNames: ['Сервер A', 'Сервер B', 'Сервер C'],
       varLabels: ['x1', 'x2', 'x3'],
-      varCells: ['B10', 'B11', 'B12'],
-      objCell: 'B13',
-      objCoeffsRange: 'C7:E7',
-      matrixRange: 'C4:E6',
-      lhsCells: ['A16', 'A17', 'A18'],
-      rhsCells: ['C16', 'C17', 'C18'],
-      rhsValues: [24, 32, 20],
-      expectedX: [1, 2, 2], // Проверим! Снизу перепроверим реальным солвером при инициализации
-      expectedF: 36,
-      matrixOrientation: 'direct',
-      sumproductWarning: 'Здесь 3 переменные (B10:B12 — 3×1) и матрица 3×3 (C4:E6). Заметили, насколько матричный МУМНОЖ(C4:E6;B10:B12) быстрее ручного ввода?',
-      hints: {
-        normal: {
-          obj: 'В B13: =B10*C7+B11*D7+B12*E7',
-          lhs: 'В A16: =B10*C4+B11*D4+B12*E4 (и аналогично для строк 5 и 6 в A17 и A18).',
-          solver: 'Целевая: $B$13 → Минимум. Переменные: $B$10:$B$12. Ограничения: $A$16:$A$18 >= $C$16:$C$18 и $B$10:$B$12 = цел.'
-        },
-        matrix: {
-          obj: 'В B13: =МУМНОЖ(C7:E7;B10:B12) → Ctrl+Shift+Enter.',
-          lhs: 'Выделите A16:A18 (3×1) → =МУМНОЖ(C4:E6;B10:B12) → Ctrl+Shift+Enter.',
-          solver: 'Целевая: $B$13 → Минимум. Переменные: $B$10:$B$12. Ограничения: $A$16:$A$18 >= $C$16:$C$18 и $B$10:$B$12 = цел.'
-        }
-      },
-      cols: 5,
-      rows: 18,
-      staticCells: {
-        A1: { text: 'Закупка серверов', style: 'title' },
-        A3: { text: 'Параметр', style: 'th' }, B3: { text: 'Минимум', style: 'th' }, C3: { text: 'Сервер A', style: 'th' }, D3: { text: 'Сервер B', style: 'th' }, E3: { text: 'Сервер C', style: 'th' },
-        A4: { text: 'Ядра CPU', style: 'td-label' }, B4: { value: 24, style: 'td-num' }, C4: { value: 8, style: 'td-num' }, D4: { value: 4, style: 'td-num' }, E4: { value: 4, style: 'td-num' },
-        A5: { text: 'Память RAM', style: 'td-label' }, B5: { value: 32, style: 'td-num' }, C5: { value: 4, style: 'td-num' }, D5: { value: 10, style: 'td-num' }, E5: { value: 4, style: 'td-num' },
-        A6: { text: 'Диск, ТБ', style: 'td-label' }, B6: { value: 20, style: 'td-num' }, C6: { value: 2, style: 'td-num' }, D6: { value: 4, style: 'td-num' }, E6: { value: 6, style: 'td-num' },
-        A7: { text: 'Цена, тыс. у.е.', style: 'td-bold' }, C7: { value: 10, style: 'td-num-bold' }, D7: { value: 8, style: 'td-num-bold' }, E7: { value: 5, style: 'td-num-bold' },
-        A9: { text: 'Переменные величины', style: 'section' },
-        A10: { text: 'x1 (Сервер A)', style: 'td-label' },
-        A11: { text: 'x2 (Сервер B)', style: 'td-label' },
-        A12: { text: 'x3 (Сервер C)', style: 'td-label' },
-        A13: { text: 'F (затраты)', style: 'td-bold' }, C13: { text: 'min', style: 'sense-tag' },
-        A15: { text: 'Ограничения', style: 'section' },
-        B16: { text: '>=', style: 'op-cell' }, C16: { value: 24, style: 'td-num' },
-        B17: { text: '>=', style: 'op-cell' }, C17: { value: 32, style: 'td-num' },
-        B18: { text: '>=', style: 'op-cell' }, C18: { value: 20, style: 'td-num' }
-      }
-    }
+      rhsHeader: 'Минимум',
+      groupTitle: 'Первая группа:\nПо техническим требованиям',
+      rowLabels: ['Ядра CPU', 'Память RAM', 'Диск, ТБ'],
+      refRowLabel: 'Цена, тыс. у.е.',
+      A: [[8, 4, 4], [4, 10, 4], [2, 4, 6]],
+      b: [24, 32, 20],
+      c: [10, 8, 5],
+      expectedX: [0, 2, 4],
+      expectedF: 36
+    })
   ];
-
-  // Автоматическая точная верификация ожидаемого ответа для servers-min и всех задач банка
-  (function verifyBankTasks() {
-    for (const task of LP_TASKS) {
-      if (task.id === 'servers-min') {
-        const A = [[8, 4, 4], [4, 10, 4], [2, 4, 6]];
-        const c = [10, 8, 5];
-        const b = [24, 32, 20];
-        const res = solveOptimization({
-          numVars: 3,
-          sense: 'min',
-          nonNegative: true,
-          varConstraints: [
-            { varIndex: 0, op: 'цел' }, { varIndex: 1, op: 'цел' }, { varIndex: 2, op: 'цел' }
-          ],
-          evalWithVars: x => ({
-            obj: c[0] * x[0] + c[1] * x[1] + c[2] * x[2],
-            constraints: A.map((row, idx) => ({
-              lhs: row[0] * x[0] + row[1] * x[1] + row[2] * x[2],
-              op: '>=',
-              rhs: b[idx]
-            }))
-          })
-        });
-        if (res.found) {
-          task.expectedX = res.x;
-          task.expectedF = res.obj;
-        }
-      }
-    }
-  })();
 
   // === ГЕНЕРАТОР СЛУЧАЙНЫХ ЗАДАЧ ЗЛП ===
 
@@ -1019,7 +980,6 @@ window.MathEngine = (() => {
     const sense = isMax ? 'max' : 'min';
     const op = isMax ? '<=' : '>=';
 
-    // Генерируем матрицу 3x2 с хорошими коэффициентами и гарантированным интересным целым оптимумом
     let A, c, b, sol;
     for (let attempt = 0; attempt < 60; attempt++) {
       A = [
@@ -1060,76 +1020,46 @@ window.MathEngine = (() => {
       if (sol.found && sol.x[0] >= 1 && sol.x[1] >= 1) break;
     }
 
-    const theme = isMax
+    return buildTemplateLPTask(isMax
       ? {
+          id: `gen-${Date.now()}`,
+          badge: 'Генератор',
+          difficulty: 'Случайная',
           title: 'Сгенерированная задача: План выпуска продукции',
           story: 'Фабрика выпускает Изделие 1 (x1) и Изделие 2 (x2). Нужно максимизировать прибыль, не превысив запас каждого из трёх ресурсов.',
-          headA: 'Ресурс', headB: 'Запас', colC: 'Изделие 1', colD: 'Изделие 2',
-          rows: ['Сырьё А', 'Сырьё Б', 'Станки, ч'],
-          objRow: 'Прибыль, у.е.', objLabel: 'F (прибыль)',
-          x1Label: 'x1 (Изд. 1)', x2Label: 'x2 (Изд. 2)'
+          sense,
+          constraintOp: op,
+          varType: 'цел',
+          varNames: ['Изделие 1', 'Изделие 2'],
+          varLabels: ['x1', 'x2'],
+          rhsHeader: 'Запас',
+          groupTitle: 'Первая группа:\nПо расходу ресурсов',
+          rowLabels: ['Сырьё А', 'Сырьё Б', 'Станки, ч'],
+          refRowLabel: 'Прибыль, у.е./шт.',
+          A, b, c,
+          expectedX: sol.x,
+          expectedF: sol.obj
         }
       : {
+          id: `gen-${Date.now()}`,
+          badge: 'Генератор',
+          difficulty: 'Случайная',
           title: 'Сгенерированная задача: Оптимальная смесь',
           story: 'Нужно составить смесь из Компонента 1 (x1) и Компонента 2 (x2), чтобы выполнить нормы по 3 показателям при минимальной стоимости.',
-          headA: 'Показатель', headB: 'Необходимо', colC: 'Комп. 1', colD: 'Комп. 2',
-          rows: ['Элемент 1', 'Элемент 2', 'Элемент 3'],
-          objRow: 'Цена, у.е.', objLabel: 'F (стоимость)',
-          x1Label: 'x1 (Комп. 1)', x2Label: 'x2 (Комп. 2)'
-        };
-
-    return {
-      id: `gen-${Date.now()}`,
-      badge: 'Генератор',
-      difficulty: 'Случайная',
-      title: theme.title,
-      story: theme.story,
-      sense,
-      constraintOp: op,
-      varType: 'цел',
-      varLabels: ['x1', 'x2'],
-      varCells: ['B10', 'B11'],
-      objCell: 'B12',
-      objCoeffsRange: 'C7:D7',
-      matrixRange: 'C4:D6',
-      lhsCells: ['A15', 'A16', 'A17'],
-      rhsCells: ['C15', 'C16', 'C17'],
-      rhsValues: b,
-      expectedX: sol.x,
-      expectedF: sol.obj,
-      matrixOrientation: 'direct',
-      sumproductWarning: 'Тренируйтесь решать эту задачу обоими способами: обычными формулами и через МУМНОЖ + Ctrl+Shift+Enter!',
-      hints: {
-        normal: {
-          obj: 'В B12: =B10*C7+B11*D7',
-          lhs: 'В A15: =B10*C4+B11*D4; в A16: =B10*C5+B11*D5; в A17: =B10*C6+B11*D6.',
-          solver: `Целевая: $B$12 → ${isMax ? 'Максимум' : 'Минимум'}. Переменные: $B$10:$B$11. Ограничения: $A$15:$A$17 ${op} $C$15:$C$17 и $B$10:$B$11 = цел.`
-        },
-        matrix: {
-          obj: 'В B12: =МУМНОЖ(C7:D7;B10:B11) → Ctrl+Shift+Enter.',
-          lhs: 'Выделите A15:A17 → =МУМНОЖ(C4:D6;B10:B11) → Ctrl+Shift+Enter.',
-          solver: `Целевая: $B$12 → ${isMax ? 'Максимум' : 'Минимум'}. Переменные: $B$10:$B$11. Ограничения: $A$15:$A$17 ${op} $C$15:$C$17 и $B$10:$B$11 = цел.`
+          sense,
+          constraintOp: op,
+          varType: 'цел',
+          varNames: ['Комп. 1', 'Комп. 2'],
+          varLabels: ['x1', 'x2'],
+          rhsHeader: 'Необходимо',
+          groupTitle: 'Первая группа:\nПо содержанию элементов',
+          rowLabels: ['Элемент 1', 'Элемент 2', 'Элемент 3'],
+          refRowLabel: 'Стоимость, у.е./ед.',
+          A, b, c,
+          expectedX: sol.x,
+          expectedF: sol.obj
         }
-      },
-      cols: 4,
-      rows: 17,
-      staticCells: {
-        A1: { text: 'Исходные данные', style: 'title' },
-        A3: { text: theme.headA, style: 'th' }, B3: { text: theme.headB, style: 'th' }, C3: { text: theme.colC, style: 'th' }, D3: { text: theme.colD, style: 'th' },
-        A4: { text: theme.rows[0], style: 'td-label' }, B4: { value: b[0], style: 'td-num' }, C4: { value: A[0][0], style: 'td-num' }, D4: { value: A[0][1], style: 'td-num' },
-        A5: { text: theme.rows[1], style: 'td-label' }, B5: { value: b[1], style: 'td-num' }, C5: { value: A[1][0], style: 'td-num' }, D5: { value: A[1][1], style: 'td-num' },
-        A6: { text: theme.rows[2], style: 'td-label' }, B6: { value: b[2], style: 'td-num' }, C6: { value: A[2][0], style: 'td-num' }, D6: { value: A[2][1], style: 'td-num' },
-        A7: { text: theme.objRow, style: 'td-bold' }, C7: { value: c[0], style: 'td-num-bold' }, D7: { value: c[1], style: 'td-num-bold' },
-        A9: { text: 'Переменные величины', style: 'section' },
-        A10: { text: theme.x1Label, style: 'td-label' },
-        A11: { text: theme.x2Label, style: 'td-label' },
-        A12: { text: theme.objLabel, style: 'td-bold' }, C12: { text: sense, style: 'sense-tag' },
-        A14: { text: 'Ограничения', style: 'section' },
-        B15: { text: op, style: 'op-cell' }, C15: { value: b[0], style: 'td-num' },
-        B16: { text: op, style: 'op-cell' }, C16: { value: b[1], style: 'td-num' },
-        B17: { text: op, style: 'op-cell' }, C17: { value: b[2], style: 'td-num' }
-      }
-    };
+    );
   }
 
   // === БАНК ЗАДАЧ СЛАУ (МОДУЛЬ 2: МАТРИЦЫ AX = B) ===

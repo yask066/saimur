@@ -85,8 +85,9 @@
       this.rows = config.rows;
       this.cols = config.cols;
       this.staticCells = config.staticCells || {};
-      this.roles = config.roles || {}; // cellKey -> 'var' | 'obj' | 'lhs' | 'target' | 'target-alt'
+      this.roles = config.roles || {}; // cellKey -> 'var' | 'obj' | 'obj-mirror' | 'lhs' | 'target' | 'target-alt'
       this.placeholders = config.placeholders || {};
+      this.mirrorPair = config.mirrorPair || null; // [cellA, cellB] для автоматического зеркалирования D8 <-> F8
       this.tableEl = config.tableEl;
       this.nameBoxEl = config.nameBoxEl;
       this.formulaInputEl = config.formulaInputEl;
@@ -222,6 +223,17 @@
               store[key] = { value: null, error: code, errorDetail: err.detail || err.message };
             }
           }
+        }
+      }
+      // Зеркалируем пару (например, D8 <-> F8), если формула введена только в одну из них
+      if (this.mirrorPair && this.mirrorPair.length === 2) {
+        const [a, b] = this.mirrorPair;
+        const hasA = Boolean(this.userFormulas[a]);
+        const hasB = Boolean(this.userFormulas[b]);
+        if (hasA && !hasB && store[a] && !store[a].error) {
+          store[b] = { value: store[a].value, error: null, mirroredFrom: a };
+        } else if (hasB && !hasA && store[b] && !store[b].error) {
+          store[a] = { value: store[b].value, error: null, mirroredFrom: b };
         }
       }
       return store;
@@ -422,8 +434,9 @@
       thead.appendChild(htr);
       frag.appendChild(thead);
 
-      // Строки
+      // Строки (с поддержкой rowSpan / colSpan как в объединённых ячейках Excel)
       const tbody = document.createElement('tbody');
+      const covered = new Set();
       for (let r = 0; r < this.rows; r++) {
         const tr = document.createElement('tr');
         const rth = document.createElement('th');
@@ -433,11 +446,24 @@
 
         for (let c = 0; c < this.cols; c++) {
           const key = `${M.indexToCol(c)}${r + 1}`;
+          if (covered.has(key)) continue;
+
           const td = document.createElement('td');
           td.dataset.cell = key;
 
           const st = this.staticCells[key];
           const role = this.roles[key];
+
+          if (st?.rowSpan && st.rowSpan > 1) td.rowSpan = st.rowSpan;
+          if (st?.colSpan && st.colSpan > 1) td.colSpan = st.colSpan;
+          if ((st?.rowSpan || 1) > 1 || (st?.colSpan || 1) > 1) {
+            for (let rr = r; rr < r + (st.rowSpan || 1); rr++) {
+              for (let cc = c; cc < c + (st.colSpan || 1); cc++) {
+                if (rr === r && cc === c) continue;
+                covered.add(`${M.indexToCol(cc)}${rr + 1}`);
+              }
+            }
+          }
 
           if (st?.style) td.classList.add(`cell-${st.style}`);
           if (role) td.classList.add(`role-${role}`);
@@ -474,6 +500,9 @@
               dot.textContent = '{}';
               td.appendChild(dot);
             }
+          } else if (this.computed[key]?.mirroredFrom) {
+            td.textContent = formatNum(this.computed[key].value);
+            td.title = `Автоматически отображает значение из ${this.computed[key].mirroredFrom}`;
           } else if (role && this.placeholders[key]) {
             td.textContent = this.placeholders[key];
             td.classList.add('cell-placeholder');
@@ -613,12 +642,16 @@
       method: 'simplex'
     };
 
-    // Роли и заглушки на листе
+    // Роли и заглушки на листе (в едином шаблоне как на фото)
     const roles = {};
     const placeholders = {};
     task.varCells.forEach(k => { roles[k] = 'var'; });
     roles[task.objCell] = 'obj';
-    placeholders[task.objCell] = 'Формула F';
+    placeholders[task.objCell] = 'F';
+    if (task.objMirrorCell) {
+      roles[task.objMirrorCell] = 'obj-mirror';
+      placeholders[task.objMirrorCell] = 'Формула F';
+    }
     task.lhsCells.forEach((k, i) => {
       roles[k] = 'lhs';
       placeholders[k] = state.lpMethod === 'matrix' ? (i === 0 ? 'МУМНОЖ...' : '↓ массив') : 'Формула';
@@ -631,7 +664,8 @@
       staticCells: task.staticCells,
       roles,
       placeholders,
-      defaultSelection: { start: task.objCell, end: task.objCell },
+      mirrorPair: task.objMirrorCell ? [task.objMirrorCell, task.objCell] : null,
+      defaultSelection: { start: task.lhsCells[0], end: task.lhsCells[0] },
       tableEl: document.getElementById('lpGrid'),
       nameBoxEl: document.getElementById('lpNameBox'),
       formulaInputEl: document.getElementById('lpFormulaInput'),
@@ -642,12 +676,13 @@
     document.getElementById('lpHintOutput').classList.add('hidden');
     updateLPMethodUI();
     updateLPChecklist(false);
+    const lhsRange = `${task.lhsCells[0]}:${task.lhsCells[task.lhsCells.length - 1]}`;
     setFeedback(
       'lpFeedback',
       'neutral',
       state.lpMethod === 'matrix'
-        ? `Режим «Матричный»: введите формулу в ${task.objCell} и выделите ${task.lhsCells[0]}:${task.lhsCells[task.lhsCells.length - 1]} для =МУМНОЖ(...) + Ctrl+Shift+Enter.`
-        : `Режим «Обычный / СУММПРОИЗВ»: введите формулу целевой функции в ${task.objCell} и формулы ограничений в ${task.lhsCells[0]}:${task.lhsCells[task.lhsCells.length - 1]}.`
+        ? `Режим «Матричный»: выделите столбец ${lhsRange} для =МУМНОЖ(${task.matrixRange};ТРАНСП(${task.varCells[0]}:${task.varCells[task.varCells.length - 1]})) + Ctrl+Shift+Enter и введите формулу целевой в ${task.objMirrorCell} (или ${task.objCell}).`
+        : `Режим «Обычный / СУММПРОИЗВ»: заполните столбец «Фактически» (${lhsRange}) и целевую функцию (${task.objMirrorCell} или красную ${task.objCell}).`
     );
   }
 
@@ -680,20 +715,22 @@
     const sheet = state.lpSheet;
     const n = task.varCells.length;
 
-    // 1. Проверка целевой функции F
+    // 1. Проверка целевой функции F (принимаем формулу в красной objCell ИЛИ в objMirrorCell в столбце «Фактически»)
     let objOk = false;
     let objMsg = '';
-    const objFormula = sheet.userFormulas[task.objCell];
-    if (!objFormula) {
-      objMsg = `Ячейка целевой функции ${task.objCell} ещё пуста.`;
-    } else if (sheet.computed[task.objCell]?.error) {
-      objMsg = `В ${task.objCell} ошибка ${sheet.computed[task.objCell].error}: ${sheet.computed[task.objCell].errorDetail}`;
+    const fObj = sheet.userFormulas[task.objCell];
+    const fMir = task.objMirrorCell ? sheet.userFormulas[task.objMirrorCell] : null;
+    const primaryObjKey = fObj ? task.objCell : (fMir ? task.objMirrorCell : task.objCell);
+    const activeObjFormula = fObj || fMir;
+
+    if (!activeObjFormula) {
+      objMsg = `Ячейка целевой функции (${task.objMirrorCell} или красная ${task.objCell}) ещё пуста.`;
+    } else if (sheet.computed[primaryObjKey]?.error) {
+      objMsg = `В ${primaryObjKey} ошибка ${sheet.computed[primaryObjKey].error}: ${sheet.computed[primaryObjKey].errorDetail}`;
     } else {
-      // Вычисляем истинные коэффициенты целевой функции из статических ячеек
       const cRange = M.parseRange(task.objCoeffsRange);
       const trueCoeffs = cRange.flat.map(k => task.staticCells[k].value);
 
-      // Тестируем на нескольких векторах переменных
       const testVectors = [
         Array.from({ length: n }, (_, i) => i + 1),
         Array.from({ length: n }, (_, i) => (i + 2) * 3)
@@ -704,16 +741,17 @@
         task.varCells.forEach((vk, i) => { customMap[vk] = vec[i]; });
         const comp = sheet.recalculate(customMap);
         const expected = vec.reduce((s, v, i) => s + v * trueCoeffs[i], 0);
-        const actual = comp[task.objCell]?.value;
-        if (comp[task.objCell]?.error || Math.abs(actual - expected) > 1e-6) {
+        const actual = comp[primaryObjKey]?.value;
+        if (comp[primaryObjKey]?.error || Math.abs(actual - expected) > 1e-6) {
           matchesAll = false;
           break;
         }
       }
+      const usesMmult = [fObj, fMir].some(f => f && (f.formula.toUpperCase().includes('МУМНОЖ') || f.formula.toUpperCase().includes('MMULT')));
       if (!matchesAll) {
-        objMsg = `Формула в ${task.objCell} считает неверно (или не ссылается на жёлтые ячейки ${task.varCells[0]}:${task.varCells[n - 1]}).`;
-      } else if (state.lpMethod === 'matrix' && !objFormula.formula.toUpperCase().includes('МУМНОЖ') && !objFormula.formula.toUpperCase().includes('MMULT')) {
-        objMsg = `Формула в ${task.objCell} верна математически, но для Способа 2 (Матричный) запишите её через =МУМНОЖ(...).`;
+        objMsg = `Формула целевой функции в ${primaryObjKey} считает неверно (или не ссылается на жёлтые ячейки ${task.varCells[0]}:${task.varCells[n - 1]}).`;
+      } else if (state.lpMethod === 'matrix' && !usesMmult) {
+        objMsg = `Формула целевой функции верна математически, но для Способа 2 (Матричный) запишите её через =МУМНОЖ(...).`;
       } else {
         objOk = true;
       }
@@ -796,13 +834,15 @@
       li.querySelector('.chk-icon').textContent = status === 'done' ? '✓' : status === 'fail' ? '✗' : '○';
     };
 
-    setChk('chk-lp-obj', res.objOk ? 'done' : (state.lpSheet.userFormulas[task.objCell] ? 'fail' : ''));
+    const hasAnyObj = Boolean(state.lpSheet.userFormulas[task.objCell] || (task.objMirrorCell && state.lpSheet.userFormulas[task.objMirrorCell]));
+    setChk('chk-lp-obj', res.objOk ? 'done' : (hasAnyObj ? 'fail' : ''));
     setChk('chk-lp-lhs', res.lhsOk ? 'done' : (task.lhsCells.some(k => state.lpSheet.userFormulas[k]) ? 'fail' : ''));
     setChk('chk-lp-solver', solverDone ? 'done' : '');
 
     if (showHighlights) {
       state.lpSheet.cellStatus = {};
       state.lpSheet.cellStatus[task.objCell] = res.objOk ? 'ok' : 'err';
+      if (task.objMirrorCell) state.lpSheet.cellStatus[task.objMirrorCell] = res.objOk ? 'ok' : 'err';
       task.lhsCells.forEach(k => {
         state.lpSheet.cellStatus[k] = res.lhsOk ? 'ok' : 'err';
       });
@@ -811,28 +851,18 @@
     return res;
   }
 
-  // Автозаполнение готовыми формулами (в режиме обучения)
+  // Автозаполнение готовыми формулами (в едином шаблоне как на фото)
   function autoFillLPFormulas() {
     const task = currentLPTask();
     const sh = state.lpSheet;
     sh.userFormulas = {};
     const n = task.varCells.length;
+    const varAbsRange = `$${task.varCells[0].replace(/(\D+)(\d+)/, '$1$$$2')}:$${task.varCells[n - 1].replace(/(\D+)(\d+)/, '$1$$$2')}`;
+    const matRange = M.parseRange(task.matrixRange);
 
     if (state.lpMethod === 'matrix') {
-      const objFormula = task.matrixOrientation === 'transposed-cols'
-        ? `=МУМНОЖ(ТРАНСП(${task.objCoeffsRange});${task.varCells[0]}:${task.varCells[n - 1]})`
-        : `=МУМНОЖ(${task.objCoeffsRange};${task.varCells[0]}:${task.varCells[n - 1]})`;
-      sh.userFormulas[task.objCell] = {
-        formula: objFormula,
-        isCSE: true,
-        groupRange: task.objCell,
-        ar: 0, ac: 0
-      };
-
       const lhsRangeStr = `${task.lhsCells[0]}:${task.lhsCells[task.lhsCells.length - 1]}`;
-      const lhsFormula = task.matrixOrientation === 'transposed-cols'
-        ? `=МУМНОЖ(ТРАНСП(${task.matrixRange});${task.varCells[0]}:${task.varCells[n - 1]})`
-        : `=МУМНОЖ(${task.matrixRange};${task.varCells[0]}:${task.varCells[n - 1]})`;
+      const lhsFormula = `=МУМНОЖ(${task.matrixRange};ТРАНСП(${varAbsRange}))`;
       task.lhsCells.forEach((ck, i) => {
         sh.userFormulas[ck] = {
           formula: lhsFormula,
@@ -841,35 +871,51 @@
           ar: i, ac: 0
         };
       });
-    } else {
-      if (task.matrixOrientation === 'transposed-cols') {
-        const vRange = `${task.varCells[0]}:${task.varCells[n - 1]}`;
-        sh.userFormulas[task.objCell] = { formula: `=СУММПРОИЗВ(${vRange};${task.objCoeffsRange})`, isCSE: false };
-        const matRange = M.parseRange(task.matrixRange);
-        for (let c = 0; c < matRange.cols; c++) {
-          const colLetter = M.indexToCol(matRange.c1 + c);
-          const colRange = `${colLetter}${matRange.r1 + 1}:${colLetter}${matRange.r2 + 1}`;
-          sh.userFormulas[task.lhsCells[c]] = {
-            formula: `=СУММПРОИЗВ($${task.varCells[0].replace(/(\D+)(\d+)/, '$1$$$2')}:$${task.varCells[n - 1].replace(/(\D+)(\d+)/, '$1$$$2')};${colRange})`,
-            isCSE: false
-          };
-        }
+
+      const objFormula = `=МУМНОЖ(${task.objCoeffsRange};ТРАНСП(${varAbsRange}))`;
+      if (task.objMirrorCell) {
+        sh.userFormulas[task.objMirrorCell] = {
+          formula: objFormula,
+          isCSE: true,
+          groupRange: task.objMirrorCell,
+          ar: 0, ac: 0
+        };
+        sh.userFormulas[task.objCell] = { formula: `=${task.objMirrorCell}`, isCSE: false };
       } else {
-        const cRange = M.parseRange(task.objCoeffsRange);
-        const terms = task.varCells.map((vk, i) => `${vk}*${cRange.flat[i]}`).join('+');
-        sh.userFormulas[task.objCell] = { formula: `=${terms}`, isCSE: false };
-        const matRange = M.parseRange(task.matrixRange);
-        matRange.cells.forEach((rowCells, rIdx) => {
-          const rTerms = task.varCells.map((vk, i) => `${vk}*${rowCells[i]}`).join('+');
-          sh.userFormulas[task.lhsCells[rIdx]] = { formula: `=${rTerms}`, isCSE: false };
-        });
+        sh.userFormulas[task.objCell] = {
+          formula: objFormula,
+          isCSE: true,
+          groupRange: task.objCell,
+          ar: 0, ac: 0
+        };
+      }
+    } else {
+      // В новом горизонтальном шаблоне СУММПРОИЗВ работает напрямую на каждой строке!
+      matRange.cells.forEach((rowCells, rIdx) => {
+        const rowRange = `${rowCells[0]}:${rowCells[rowCells.length - 1]}`;
+        sh.userFormulas[task.lhsCells[rIdx]] = {
+          formula: `=СУММПРОИЗВ(${varAbsRange};${rowRange})`,
+          isCSE: false
+        };
+      });
+      if (task.objMirrorCell) {
+        sh.userFormulas[task.objMirrorCell] = {
+          formula: `=СУММПРОИЗВ(${varAbsRange};${task.objCoeffsRange})`,
+          isCSE: false
+        };
+        sh.userFormulas[task.objCell] = { formula: `=${task.objMirrorCell}`, isCSE: false };
+      } else {
+        sh.userFormulas[task.objCell] = {
+          formula: `=СУММПРОИЗВ(${varAbsRange};${task.objCoeffsRange})`,
+          isCSE: false
+        };
       }
     }
 
     sh.recalculate();
     updateLPChecklist(true);
     sh.syncFormulaBar();
-    setFeedback('lpFeedback', 'ok', 'Готовые формулы подставлены! Кликните по ячейкам, чтобы изучить их в строке формул, а затем откройте «Данные → Поиск решения».');
+    setFeedback('lpFeedback', 'ok', 'Готовые формулы подставлены! Кликните по ячейкам столбца «Фактически» и красной ячейке, чтобы изучить их, а затем откройте «Данные → Поиск решения».');
   }
 
   // === МОДАЛЬНОЕ ОКНО «ПОИСК РЕШЕНИЯ» ===
@@ -949,10 +995,12 @@
       return;
     }
 
-    // 2. Проверка поля целевой функции
+    // 2. Проверка поля целевой функции (подходит и красная ячейка F8, и ячейка «Фактически» D8)
     const objNorm = M.normalizeRef(state.solver.objRef);
-    if (objNorm !== task.objCell) {
-      showSolverMsg('err', `Неверная ячейка целевой функции! Указано «${state.solver.objRef || 'пусто'}», а ячейка F находится в ${task.objCell}.`);
+    const validObjCells = task.objMirrorCell ? [task.objCell, task.objMirrorCell] : [task.objCell];
+    if (!validObjCells.includes(objNorm)) {
+      const hintCells = task.objMirrorCell ? `${task.objCell} (или ${task.objMirrorCell})` : task.objCell;
+      showSolverMsg('err', `Неверная ячейка целевой функции! Указано «${state.solver.objRef || 'пусто'}», а целевая функция находится в ${hintCells}.`);
       return;
     }
 
@@ -1093,7 +1141,7 @@
         task.varCells.forEach((vk, i) => { map[vk] = xArr[i]; });
         const comp = sheet.recalculate(map);
         return {
-          obj: comp[task.objCell].value,
+          obj: comp[objNorm].value,
           constraints: expandedRowConstraints.map(rc => ({
             lhs: comp[rc.lhsKey].value,
             op: rc.op,
