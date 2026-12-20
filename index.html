@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Excel Тренажёр · Поиск решения и Матрицы (САиМУР)</title>
+  <meta name="description" content="Интерактивный тренажёр по Excel к контрольной по САиМУР: Поиск решения (ЗЛП), формулы СУММПРОИЗВ и МУМНОЖ (Ctrl+Shift+Enter), СЛАУ (МОБР и Крамер), блиц-тест и шпаргалка." />
+  <meta property="og:title" content="Excel Тренажёр · Поиск решения и Матрицы (САиМУР)" />
+  <meta property="og:description" content="Отработка Поиска решения, матричных формул МУМНОЖ/МОБР/МОПРЕД и блиц-тест перед контрольной." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231d6f42'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Segoe UI,Arial,sans-serif' font-size='38' font-weight='800'%3EX%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Верхняя панель в стиле Excel -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">X</div>
+      <div class="brand-text">
+        <h1>Excel Тренажёр · САиМУР</h1>
+        <p>Поиск решения, матричные формулы и СЛАУ к контрольной</p>
+      </div>
+    </div>
+
+    <nav class="main-nav" role="tablist" aria-label="Разделы тренажёра">
+      <button class="nav-tab active" data-tab="lp" role="tab" aria-selected="true">
+        📊 Поиск решения (ЗЛП)
+      </button>
+      <button class="nav-tab" data-tab="slae" role="tab" aria-selected="false">
+        🧮 Матрицы и СЛАУ
+      </button>
+      <button class="nav-tab" data-tab="quiz" role="tab" aria-selected="false">
+        ⚡ Блиц-тест <span class="tab-pill" id="quizNavBadge">0/15</span>
+      </button>
+      <button class="nav-tab" data-tab="cheatsheet" role="tab" aria-selected="false">
+        📋 Шпаргалка
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="mode-switch" title="Переключить режим обучения и контрольной">
+        <button class="mode-btn active" data-mode="learn">Обучение</button>
+        <button class="mode-btn" data-mode="exam">Контрольная</button>
+      </div>
+      <div class="exam-timer hidden" id="examTimer" title="Таймер контрольной">⏱ 00:00</div>
+      <div class="progress-badge" id="globalProgress">Пройдено: 0</div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- =========================================================
+         ВКЛАДКА 1: ПОИСК РЕШЕНИЯ (ЗЛП)
+    ========================================================== -->
+    <section class="tab-panel active" id="tab-lp">
+      <div class="subbar">
+        <div class="task-selector" id="lpTaskSelector"></div>
+        <button class="btn btn-outline-green" id="btnGenLP">🎲 Новая случайная задача</button>
+      </div>
+
+      <div class="method-bar">
+        <span class="method-bar-label">Отрабатываемый способ:</span>
+        <div class="method-pills" id="lpMethodPills">
+          <button class="method-pill active" data-method="normal">
+            Способ 1 · Обычные формулы / СУММПРОИЗВ
+          </button>
+          <button class="method-pill" data-method="matrix">
+            Способ 2 · Матричный (МУМНОЖ + Ctrl+Shift+Enter)
+          </button>
+        </div>
+        <span class="method-status" id="lpMethodStatus"></span>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- Левая колонка: интерактивный Excel -->
+        <div class="excel-shell">
+          <div class="excel-ribbon">
+            <div class="ribbon-group">
+              <span class="ribbon-label">Быстрая вставка:</span>
+              <button class="chip-btn" data-insert-fn="СУММПРОИЗВ(" data-target="lp">СУММПРОИЗВ</button>
+              <button class="chip-btn" data-insert-fn="МУМНОЖ(" data-target="lp">МУМНОЖ</button>
+              <button class="chip-btn" data-insert-fn="ТРАНСП(" data-target="lp">ТРАНСП</button>
+            </div>
+            <div class="ribbon-actions">
+              <button class="btn btn-primary" id="btnOpenSolver">⚙ Данные → Поиск решения</button>
+              <button class="btn btn-secondary" id="btnCheckLP">✓ Проверить формулы</button>
+              <button class="btn btn-ghost" id="btnResetLP" title="Очистить введённые формулы">↺ Сбросить</button>
+            </div>
+          </div>
+
+          <div class="formula-bar">
+            <div class="name-box" id="lpNameBox" title="Выбранная ячейка или диапазон">B12</div>
+            <div class="fx-label">fx</div>
+            <input
+              type="text"
+              id="lpFormulaInput"
+              class="formula-input"
+              placeholder="Кликните на цветную ячейку (или выделите диапазон мышкой) и введите формулу, например =B10*C7+B11*D7"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button class="btn btn-sm btn-secondary" id="lpApplyNormal" title="Применить формулу (Enter)">Enter</button>
+            <button class="btn btn-sm btn-accent" id="lpApplyCSE" title="Ввести как формулу массива для выделенного диапазона (Ctrl + Shift + Enter)">
+              Ctrl+Shift+Enter
+            </button>
+          </div>
+
+          <div class="sheet-tip-strip" id="lpSheetTip">
+            💡 Подсказка по управлению: для матричной формулы <strong>сначала протяните мышкой нужные ячейки</strong> (например, <code>A15:A17</code>), введите формулу и нажмите <strong>Ctrl + Shift + Enter</strong>. При редактировании формулы клик по ячейке вставляет её адрес!
+          </div>
+
+          <div class="sheet-wrap">
+            <table class="excel-table" id="lpGrid"></table>
+          </div>
+
+          <div class="feedback-box" id="lpFeedback">
+            Выберите цветную ячейку целевой функции или блок ограничений и начните вводить формулы.
+          </div>
+        </div>
+
+        <!-- Правая колонка: Наставник -->
+        <aside class="coach-panel">
+          <div class="card">
+            <div class="card-head">
+              <span class="badge" id="lpBadge">Задача</span>
+              <span class="difficulty-tag" id="lpDifficulty">Базовый</span>
+            </div>
+            <h2 id="lpTitle">Название задачи</h2>
+            <p class="story-text" id="lpStory"></p>
+            <div class="orientation-note" id="lpOrientationNote"></div>
+          </div>
+
+          <div class="card">
+            <h3>Чек-лист решения</h3>
+            <ul class="checklist" id="lpChecklist">
+              <li id="chk-lp-obj"><span class="chk-icon">○</span> Формула целевой функции <code>F</code></li>
+              <li id="chk-lp-lhs"><span class="chk-icon">○</span> Формулы ограничений (левая часть)</li>
+              <li id="chk-lp-solver"><span class="chk-icon">○</span> Запущен и верно настроен «Поиск решения»</li>
+            </ul>
+            <div class="legend-row">
+              <span class="legend-item"><i class="swatch swatch-var"></i> Переменные (x)</span>
+              <span class="legend-item"><i class="swatch swatch-obj"></i> Целевая (F)</span>
+              <span class="legend-item"><i class="swatch swatch-lhs"></i> Ограничения</span>
+            </div>
+          </div>
+
+          <div class="card hints-card" id="lpHintsCard">
+            <h3>Подсказки</h3>
+            <div class="hint-buttons">
+              <button class="btn btn-sm btn-ghost" id="btnHintObj">💡 Формула F</button>
+              <button class="btn btn-sm btn-ghost" id="btnHintLhs">💡 Ограничения</button>
+              <button class="btn btn-sm btn-ghost" id="btnHintSolver">💡 Поиск решения</button>
+            </div>
+            <div class="hint-output hidden" id="lpHintOutput"></div>
+            <div class="hint-footer">
+              <button class="btn btn-sm btn-outline" id="btnAutoFillLP">👁 Показать готовые формулы на листе</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         ВКЛАДКА 2: МАТРИЦЫ И СЛАУ (AX = B)
+    ========================================================== -->
+    <section class="tab-panel" id="tab-slae">
+      <div class="subbar">
+        <div class="task-selector" id="slaeTaskSelector"></div>
+        <div class="subbar-actions">
+          <button class="btn btn-outline-green" id="btnGenSlae2">🎲 Новая 2×2</button>
+          <button class="btn btn-outline-green" id="btnGenSlae3">🎲 Новая 3×3</button>
+        </div>
+      </div>
+
+      <div class="method-bar">
+        <span class="method-bar-label">Способ решения матрицы AX = B:</span>
+        <div class="method-pills" id="slaeMethodPills">
+          <button class="method-pill active" data-method="matrix">
+            Способ 1 · Матричный (МОБР + МУМНОЖ + Ctrl+Shift+Enter)
+          </button>
+          <button class="method-pill" data-method="cramer">
+            Способ 2 · Метод Крамера (МОПРЕД)
+          </button>
+        </div>
+        <span class="method-status" id="slaeMethodStatus"></span>
+      </div>
+
+      <div class="workspace-grid">
+        <div class="excel-shell">
+          <div class="excel-ribbon">
+            <div class="ribbon-group">
+              <span class="ribbon-label">Матричные функции:</span>
+              <button class="chip-btn" data-insert-fn="МОБР(" data-target="slae">МОБР</button>
+              <button class="chip-btn" data-insert-fn="МУМНОЖ(" data-target="slae">МУМНОЖ</button>
+              <button class="chip-btn" data-insert-fn="МОПРЕД(" data-target="slae">МОПРЕД</button>
+            </div>
+            <div class="ribbon-actions">
+              <button class="btn btn-primary" id="btnCheckSlae">✓ Проверить решение</button>
+              <button class="btn btn-ghost" id="btnResetSlae">↺ Сбросить</button>
+            </div>
+          </div>
+
+          <div class="formula-bar">
+            <div class="name-box" id="slaeNameBox">A6:C8</div>
+            <div class="fx-label">fx</div>
+            <input
+              type="text"
+              id="slaeFormulaInput"
+              class="formula-input"
+              placeholder="Выделите нужный диапазон (например, A6:C8 для МОБР) и введите формулу..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button class="btn btn-sm btn-secondary" id="slaeApplyNormal">Enter</button>
+            <button class="btn btn-sm btn-accent" id="slaeApplyCSE">Ctrl+Shift+Enter</button>
+          </div>
+
+          <div class="sheet-tip-strip" id="slaeSheetTip"></div>
+
+          <div class="sheet-wrap">
+            <table class="excel-table" id="slaeGrid"></table>
+          </div>
+
+          <div class="feedback-box" id="slaeFeedback">
+            Выделите цветные ячейки и введите нужные формулы Excel.
+          </div>
+        </div>
+
+        <aside class="coach-panel">
+          <div class="card">
+            <div class="card-head">
+              <span class="badge">СЛАУ · AX = B</span>
+              <span class="difficulty-tag" id="slaeSizeTag">3×3</span>
+            </div>
+            <h2 id="slaeTitle">Система линейных уравнений</h2>
+            <div class="equations-box" id="slaeEquations"></div>
+          </div>
+
+          <div class="card">
+            <h3>Чек-лист</h3>
+            <ul class="checklist" id="slaeChecklist"></ul>
+          </div>
+
+          <div class="card hints-card" id="slaeHintsCard">
+            <h3>Подсказки</h3>
+            <div class="hint-output" id="slaeHintText"></div>
+            <div class="hint-footer">
+              <button class="btn btn-sm btn-outline" id="btnAutoFillSlae">👁 Показать готовое решение</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         ВКЛАДКА 3: БЛИЦ-ТЕСТ
+    ========================================================== -->
+    <section class="tab-panel" id="tab-quiz">
+      <div class="quiz-container">
+        <div class="quiz-header">
+          <div>
+            <h2>Блиц-тренажёр по формулам и ловушкам Excel</h2>
+            <p>15 коротких вопросов — всё, на чём чаще всего теряют баллы на контрольной.</p>
+          </div>
+          <div class="quiz-score-box">
+            <span id="quizScoreText">Верно: 0 из 15</span>
+            <button class="btn btn-sm btn-ghost" id="btnRestartQuiz">↺ Начать заново</button>
+          </div>
+        </div>
+
+        <div class="quiz-progress-bar">
+          <div class="quiz-progress-fill" id="quizProgressFill" style="width: 0%"></div>
+        </div>
+
+        <div class="card quiz-card" id="quizCard"></div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         ВКЛАДКА 4: ШПАРГАЛКА
+    ========================================================== -->
+    <section class="tab-panel" id="tab-cheatsheet">
+      <div class="cheat-grid">
+        <div class="card cheat-card">
+          <h3>1. Главные функции русского Excel</h3>
+          <table class="cheat-table">
+            <thead>
+              <tr><th>Функция</th><th>Что делает</th><th>Пример и правило</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>СУММПРОИЗВ</code></td>
+                <td>Перемножает соответствующие элементы и складывает</td>
+                <td><code>=СУММПРОИЗВ(B11:B14;C3:C6)</code><br/><small>Оба диапазона строго одинаковой формы (оба столбцы или обе строки)!</small></td>
+              </tr>
+              <tr>
+                <td><code>МУМНОЖ</code></td>
+                <td>Умножение матриц: <strong>(m×k)·(k×n) = (m×n)</strong></td>
+                <td><code>=МУМНОЖ(C4:D6;B10:B11)</code><br/><small>Сначала выделить весь диапазон результата, затем <strong>Ctrl+Shift+Enter</strong>!</small></td>
+              </tr>
+              <tr>
+                <td><code>ТРАНСП</code></td>
+                <td>Поворачивает таблицу (строки ↔ столбцы)</td>
+                <td><code>=МУМНОЖ(ТРАНСП(C3:G6);B11:B14)</code><br/><small>Выручает, когда размеры не стыкуются.</small></td>
+              </tr>
+              <tr>
+                <td><code>МОБР</code></td>
+                <td>Обратная матрица A⁻¹ для СЛАУ</td>
+                <td><code>=МОБР(A2:C4)</code><br/><small>Выделить квадрат того же размера → <strong>Ctrl+Shift+Enter</strong>.</small></td>
+              </tr>
+              <tr>
+                <td><code>МОПРЕД</code></td>
+                <td>Определитель Δ (для метода Крамера)</td>
+                <td><code>=МОПРЕД(A2:C4)</code><br/><small>Возвращает одно число, достаточно <strong>Enter</strong>.</small></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card cheat-card">
+          <h3>2. Алгоритм «Поиска решения» (ЗЛП)</h3>
+          <ol class="cheat-steps">
+            <li><strong>Включить надстройку (если нет на вкладке «Данные»):</strong><br/>Файл → Параметры → Надстройки → Надстройки Excel → Перейти → ☑ Поиск решения.</li>
+            <li><strong>Выделить жёлтые ячейки переменных</strong> (<code>x1, x2, ...</code>) — оставить пустыми или <code>0</code>.</li>
+            <li><strong>В ячейке <code>F</code> написать формулу целевой функции</strong> (прибыль → <code>Максимум</code>, затраты → <code>Минимум</code>).</li>
+            <li><strong>Сделать блок ограничений:</strong>
+              <ul>
+                <li>Левая часть — формулы (обычные, <code>СУММПРОИЗВ</code> или <code>МУМНОЖ</code>).</li>
+                <li>Середина — текст <code>&lt;=</code> или <code>&gt;=</code> (только для глаз).</li>
+                <li>Правая часть — лимиты / нормы из таблицы.</li>
+              </ul>
+            </li>
+            <li><strong>Настроить окно «Поиск решения»:</strong>
+              <ul>
+                <li>«Запас / есть средств / не более» → <strong><code>&lt;=</code></strong></li>
+                <li>«Необходимо / минимум / не менее» → <strong><code>&gt;=</code></strong></li>
+                <li>Штуки → <strong><code>цел</code></strong>; выбрать проект да/нет → <strong><code>бин</code></strong></li>
+                <li>Галочка <strong>«Сделать переменные неотрицательными»</strong></li>
+                <li>Метод: <strong>Симплекс-метод</strong> (или ОПГ) → <strong>Найти решение</strong>.</li>
+              </ul>
+            </li>
+          </ol>
+        </div>
+
+        <div class="card cheat-card">
+          <h3>3. СЛАУ (AX = B) двумя способами в Excel</h3>
+          <div class="cheat-split">
+            <div>
+              <h4>Способ 1 — Матричный</h4>
+              <ol>
+                <li>Найти A<sup>−1</sup>: выделить квадрат n×n → <code>=МОБР(A)</code> → <strong>Ctrl+Shift+Enter</strong>.</li>
+                <li>Найти X: выделить столбец n×1 → <code>=МУМНОЖ(A⁻¹; B)</code> → <strong>Ctrl+Shift+Enter</strong>.</li>
+              </ol>
+            </div>
+            <div>
+              <h4>Способ 2 — Метод Крамера</h4>
+              <ol>
+                <li>Главный определитель: <code>=МОПРЕД(A)</code>.</li>
+                <li>Для каждого x<sub>i</sub> скопировать A, заменить i-й столбец на B и посчитать Δ<sub>i</sub> = <code>МОПРЕД(A<sub>i</sub>)</code>.</li>
+                <li>Ответ: <code>=Δ<sub>i</sub> / Δ</code>.</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+
+        <div class="card cheat-card">
+          <h3>4. Визуальное правило для <code>МУМНОЖ</code></h3>
+          <div class="dim-diagram">
+            <div class="dim-box">Матрица 1<br/><strong>3 × <span class="dim-match">2</span></strong></div>
+            <div class="dim-op">×</div>
+            <div class="dim-box">Матрица 2<br/><strong><span class="dim-match">2</span> × 1</strong></div>
+            <div class="dim-op">=</div>
+            <div class="dim-box dim-result">Результат<br/><strong>3 × 1</strong></div>
+          </div>
+          <p class="cheat-note">
+            Внутренние числа <strong>обязаны совпадать</strong> (2 = 2). Внешние числа показывают, сколько ячеек нужно выделить перед вводом формулы (3 строки × 1 столбец). Аргументы в русском Excel всегда разделяются <strong>точкой с запятой <code>;</code></strong>!
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       МОДАЛЬНОЕ ОКНО: «ПАРАМЕТРЫ ПОИСКА РЕШЕНИЯ» (КАК В EXCEL)
+  ========================================================== -->
+  <div class="modal-backdrop hidden" id="solverModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="solverModalTitle">
+    <div class="solver-dialog">
+      <div class="solver-titlebar">
+        <span id="solverModalTitle">Параметры поиска решения</span>
+        <button class="solver-close-x" id="solverCloseX" aria-label="Закрыть">✕</button>
+      </div>
+
+      <div class="solver-body">
+        <div class="solver-row-inline">
+          <label for="solverObjInput">Оптимизировать целевую функцию:</label>
+          <input type="text" id="solverObjInput" class="solver-input" placeholder="Например: $B$12" />
+        </div>
+
+        <div class="solver-sense-row">
+          <span class="solver-label-inline">До:</span>
+          <label class="radio-opt"><input type="radio" name="solverSense" value="max" checked /> Максимум</label>
+          <label class="radio-opt"><input type="radio" name="solverSense" value="min" /> Минимум</label>
+          <label class="radio-opt"><input type="radio" name="solverSense" value="val" /> Значения:</label>
+          <input type="number" id="solverTargetVal" class="solver-input solver-input-sm" value="0" disabled />
+        </div>
+
+        <div class="solver-block">
+          <label for="solverVarsInput">Изменяя ячейки переменных:</label>
+          <input type="text" id="solverVarsInput" class="solver-input full" placeholder="Например: $B$10:$B$11" />
+        </div>
+
+        <div class="solver-block">
+          <label>В соответствии с ограничениями:</label>
+          <div class="constraints-layout">
+            <div class="constraints-list" id="solverConstraintsList">
+              <div class="constraints-empty">Ограничения пока не добавлены. Нажмите «Добавить».</div>
+            </div>
+            <div class="constraints-btns">
+              <button class="win-btn" id="btnAddConstraintOpen">Добавить</button>
+              <button class="win-btn" id="btnDelConstraint">Удалить</button>
+              <button class="win-btn" id="btnResetSolver">Сбросить</button>
+            </div>
+          </div>
+
+          <!-- Встроенная форма добавления ограничения -->
+          <div class="add-constraint-box hidden" id="addConstraintBox">
+            <div class="add-c-title">Добавление ограничения</div>
+            <div class="add-c-grid">
+              <div>
+                <label for="addCLhs">Ссылка на ячейку:</label>
+                <input type="text" id="addCLhs" class="solver-input full" placeholder="$A$15:$A$17 или $B$10:$B$11" />
+              </div>
+              <div>
+                <label for="addCOp">Знак:</label>
+                <select id="addCOp" class="solver-select">
+                  <option value="<=">&lt;=</option>
+                  <option value="=">=</option>
+                  <option value=">=">&gt;=</option>
+                  <option value="цел">цел</option>
+                  <option value="бин">бин</option>
+                </select>
+              </div>
+              <div>
+                <label for="addCRhs">Ограничение:</label>
+                <input type="text" id="addCRhs" class="solver-input full" placeholder="$C$15:$C$17 или 0" />
+              </div>
+            </div>
+            <div class="add-c-actions">
+              <button class="win-btn win-btn-primary" id="btnConfirmAddConstraint">Добавить</button>
+              <button class="win-btn" id="btnCancelAddConstraint">Отмена</button>
+            </div>
+          </div>
+        </div>
+
+        <label class="solver-check">
+          <input type="checkbox" id="solverNonNeg" checked />
+          Сделать переменные без ограничений неотрицательными
+        </label>
+
+        <div class="solver-row-inline">
+          <label for="solverMethodSelect">Выберите метод решения:</label>
+          <select id="solverMethodSelect" class="solver-select wide">
+            <option value="simplex">Поиск решения линейных задач симплекс-методом</option>
+            <option value="grg">Поиск решения нелинейных задач методом ОПГ</option>
+            <option value="evo">Эволюционный поиск решения</option>
+          </select>
+        </div>
+
+        <div class="solver-msg hidden" id="solverDialogMsg"></div>
+
+        <div class="solver-footer">
+          <button class="win-btn win-btn-primary" id="btnRunSolver">Найти решение</button>
+          <button class="win-btn" id="btnCloseSolver">Закрыть</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="math-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
